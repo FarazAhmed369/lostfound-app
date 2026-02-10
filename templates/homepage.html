@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>LostFound - Reunite with Your Lost Items</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script>
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        animation: {
+                            'fade-in': 'fadeIn 1s ease-in-out',
+                            'slide-up': 'slideUp 0.8s ease-out',
+                            'bounce-slow': 'bounce 3s infinite',
+                            'pulse-slow': 'pulse 4s infinite',
+                            'float': 'float 6s ease-in-out infinite',
+                        },
+                        keyframes: {
+                            fadeIn: {
+                                '0%': { opacity: '0', transform: 'translateY(20px)' },
+                                '100%': { opacity: '1', transform: 'translateY(0)' }
+                            },
+                            slideUp: {
+                                '0%': { opacity: '0', transform: 'translateY(50px)' },
+                                '100%': { opacity: '1', transform: 'translateY(0)' }
+                            },
+                            float: {
+                                '0%, 100%': { transform: 'translateY(0px)' },
+                                '50%': { transform: 'translateY(-20px)' }
+                            }
+                        }
+                    }
+                }
+            }
+        </script>
+        <style>
+            .bg-grid-pattern {
+                background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
+                background-size: 20px 20px;
+            }
+
+            .gradient-text {
+                background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+            }
+
+            .card-hover {
+                transition: all 0.3s ease;
+            }
+
+            .card-hover:hover {
+                transform: translateY(-10px) scale(1.02);
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            }
+
+            .btn-hover {
+                transition: all 0.3s ease;
+            }
+
+            .btn-hover:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.3);
+            }
+
+            .icon-rotate:hover {
+                transform: rotate(12deg);
+                transition: transform 0.3s ease;
+            }
+
+            .counter {
+                font-variant-numeric: tabular-nums;
+            }
+            /* ===== Feedback Modal ===== */
+            .modal {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.5);
+                z-index: 10000;
+                align-items: center;
+                justify-content: center;
+            }
+            .modal.active {
+                display: flex;
+            }
+
+            .modal-content {
+                background: white;
+                padding: 24px;
+                border-radius: 16px;
+                width: 360px;
+                max-width: 90%;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+                animation: fadeUp 0.3s ease;
+            }
+
+            .modal-content h3 {
+                font-size: 20px;
+                font-weight: 600;
+                margin-bottom: 12px;
+                text-align: center;
+            }
+
+            .modal-content textarea {
+                width: 100%;
+                min-height: 90px;
+                margin-top: 10px;
+                padding: 10px;
+                border: 1px solid #d1d5db;
+                border-radius: 8px;
+            }
+
+            .modal-content select {
+                width: 100%;
+                padding: 8px;
+                margin-top: 6px;
+                border-radius: 8px;
+                border: 1px solid #d1d5db;
+            }
+
+            .modal-content button {
+                width: 100%;
+                margin-top: 14px;
+                background: linear-gradient(to right, #3b82f6, #8b5cf6);
+                color: white;
+                padding: 10px;
+                border-radius: 999px;
+                font-weight: 600;
+            }
+
+            .close {
+                float: right;
+                font-size: 20px;
+                cursor: pointer;
+            }
+
+            @keyframes fadeUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(15px);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+        </style>
+    </head>
+
+    <body class="bg-white">
+        <!-- Navigation -->
+        <nav class="bg-white/95 backdrop-blur-sm border-b border-gray-100 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    
+                    <!-- Logo -->
+                    <a href="{{ url_for('homepage') }}"
+                        class="group flex items-center space-x-2 cursor-pointer transition duration-300 ease-in-out transform hover:scale-105">
+                        <svg class="h-8 w-8 text-blue-600 group-hover:text-purple-600" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <span class="text-2xl font-bold gradient-text group-hover:text-purple-600">LostFound</span>
+                    </a>
+
+                    <!-- ===== Desktop Links (unchanged) ===== -->
+                    <div class="hidden md:flex items-center space-x-8">
+                        <a href="#how-it-works" class="text-gray-600 hover:text-blue-600 hover:underline transition-colors">How It Works</a>
+                        <a href="#features" class="text-gray-600 hover:text-blue-600 hover:underline transition-colors">Features</a>
+                        <a href="#contact" class="text-gray-600 hover:text-blue-600 hover:underline transition-colors">Contact</a>
+
+                        <!-- 🔔 Notification Bell -->
+                        <div class="relative">
+                            <button id="notifBtn" class="relative focus:outline-none">
+                                <svg class="w-6 h-6 text-gray-700 hover:text-blue-600" fill="none"
+                                    stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />
+                                </svg>
+                                <span id="notifDot"
+                                    class="hidden absolute -top-1 -right-1 bg-red-600 w-2 h-2 rounded-full"></span>
+                            </button>
+
+                            <!-- Dropdown -->
+                            <div id="notifDropdown"
+                                class="hidden absolute right-0 mt-2 w-64 bg-white shadow-lg rounded-md border text-sm z-50">
+                                <div id="notifList" class="p-3 text-gray-600">
+                                    No notifications
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if user_initial %}
+                        <!-- USER LOGGED IN -->
+                        <div class="relative ml-4">
+
+                            <!-- User Circle -->
+                            <button id="userCircleBtn"
+                                class="w-9 h-9 rounded-full
+                                    bg-gradient-to-r from-blue-600 to-purple-600
+                                    text-white font-bold
+                                    flex items-center justify-center
+                                    transition-all duration-200
+                                    hover:from-blue-700 hover:to-purple-700
+                                    hover:shadow-lg hover:scale-105
+                                    focus:outline-none">
+                                {{ user_initial }}
+                            </button>
+
+                            <!-- Dropdown -->
+                            <div id="userDropdown"
+                                class="hidden absolute right-0 mt-2 w-32
+                                    bg-white shadow-lg rounded-md
+                                    border text-sm z-50">
+                                <a href="{{ url_for('logout') }}"
+                                class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                    Logout
+                                </a>
+                            </div>
+                        </div>
+
+                        {% else %}
+                        <!-- USER NOT LOGGED IN -->
+                        <a href="{{ url_for('login') }}">
+                            <button
+                                class="bg-gradient-to-r from-blue-600 to-purple-600
+                                    text-white px-6 py-2 rounded-full
+                                    transition-all duration-200
+                                    hover:from-blue-700 hover:to-purple-700
+                                    hover:shadow-lg hover:scale-105">
+                                Sign In
+                            </button>
+                        </a>
+                        {% endif %}
+                    </div>
+
+                    <!-- ===== Mobile Hamburger Button ===== -->
+                    <div class="flex items-center md:hidden space-x-4">
+    
+                        {% if user_initial %}
+                        <div class="relative pt-1">
+                            <button id="notifBtnMobile" class="relative focus:outline-none">
+                                <div id="notifDropdownMobile"
+                                    class="hidden absolute right-0 mt-2 w-64 bg-white shadow-lg rounded-md border text-sm z-50">
+                                    <div id="notifListMobile" class="p-3 text-gray-600">
+                                        No notifications
+                                    </div>
+                                </div>
+                                <svg class="w-7 h-7 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" />
+                                </svg>
+                                <span id="notifDotMobile" class="hidden absolute -top-0.5 -right-0.5 bg-red-600 w-2.5 h-2.5 rounded-full border-2 border-white"></span>
+                            </button>
+                        </div>
+                        {% endif %}
+
+                        <button id="menu-btn" class="flex items-center text-gray-700 focus:outline-none">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ===== Mobile Dropdown ===== -->
+                <div id="mobile-menu" class="hidden md:hidden border-t border-gray-200 bg-white px-4 py-4 space-y-4">
+                    <a href="#how-it-works" class="block text-gray-700 hover:text-blue-600 font-medium">How It Works</a>
+                    <a href="#features" class="block text-gray-700 hover:text-blue-600 font-medium">Features</a>
+                    <a href="#contact" class="block text-gray-700 hover:text-blue-600 font-medium">Contact</a>
+
+                    <div class="border-t border-gray-100 pt-4 flex items-center justify-between">
+                        {% if user_initial %}
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold flex items-center justify-center shadow-md">
+                                    {{ user_initial }}
+                                </div>
+                            </div>
+
+                            <a href="{{ url_for('logout') }}" class="text-red-600 font-semibold px-2">Logout</a>
+
+                        {% else %}
+                            <a href="{{ url_for('login') }}" class="w-full">
+                                <button class="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-3 rounded-full font-bold shadow-lg">
+                                    Sign In
+                                </button>
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- ===== Notification Script (UNCHANGED LOGIC) ===== -->
+        <script src="//cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+        <script>
+            const socket = io();
+            const user_id = {{ user_id or 'null' }};
+            const list = document.getElementById('notifList');
+            const dot = document.getElementById('notifDot');
+            const dotMobile = document.getElementById('notifDotMobile'); // Mobile Dot Target
+            const notifBtn = document.getElementById('notifBtn');
+            const notifDropdown = document.getElementById('notifDropdown');
+            const notifBtnMobile = document.getElementById('notifBtnMobile');
+            const notifDropdownMobile = document.getElementById('notifDropdownMobile');
+            const listMobile = document.getElementById('notifListMobile');
+
+            // Global Logic States
+            let isNotifRead = true; 
+            let lastUnreadCount = 0;
+
+            /* 1. Toggle Logic - Dono Buttons (Desktop/Mobile) ke liye */
+            function clearDots() {
+                if (dot) dot.classList.add('hidden');
+                if (dotMobile) dotMobile.classList.add('hidden');
+                isNotifRead = true; 
+            }
+
+            if (notifBtn) {
+                notifBtn.addEventListener('click', () => {
+                    notifDropdown.classList.toggle('hidden');
+                    if (!notifDropdown.classList.contains('hidden')) clearDots();
+                });
+            }
+
+            if (notifBtnMobile) {
+                notifBtnMobile.addEventListener('click', () => {
+                    notifDropdownMobile.classList.toggle('hidden');
+                    if (!notifDropdownMobile.classList.contains('hidden')) clearDots();
+                });
+            }
+
+            /* 2. Show Dots Logic (Helper) */
+            function showDots() {
+                isNotifRead = false;
+                // Sirf tab dikhao jab dropdown band ho
+                if (notifDropdown && notifDropdown.classList.contains('hidden')) {
+                    if (dot) dot.classList.remove('hidden');
+                }
+                if (notifDropdownMobile && notifDropdownMobile.classList.contains('hidden')) {
+                    if (dotMobile) dotMobile.classList.remove('hidden');
+                }
+            }
+
+            /* 3. Socket.io Logic */
+            if (user_id) {
+                socket.emit('join_room', { room: `user_${user_id}` });
+            }
+
+            socket.on('notification', (data) => {
+                addNotification(data.message, data.match_id);
+                showDots(); // Naya match notification
+            });
+
+            /* 4. Counter & Message Polling Logic */
+            async function fetchMessageCounts() {
+                try {
+                    const res = await fetch('/get_message_counts');
+                    const data = await res.json();
+                    let currentTotalMessages = 0;
+
+                    data.forEach(item => {
+                        // querySelectorAll use kar rahe hain taake Desktop aur Mobile dono badges update hon
+                        const badges = document.querySelectorAll(`[id="count-${item.match_id}"]`);
+                        
+                        if (item.count > 0) {
+                            currentTotalMessages += item.count;
+                            badges.forEach(badge => {
+                                badge.textContent = item.count;
+                                badge.classList.remove('hidden');
+                            });
+                        } else {
+                            badges.forEach(badge => badge.classList.add('hidden'));
+                        }
+                    });
+
+                    // Agar messages ka count barh gaya hai (Naya message aya hai)
+                    if (currentTotalMessages > lastUnreadCount) {
+                        showDots(); 
+                    }
+                    lastUnreadCount = currentTotalMessages;
+
+                } catch (e) { console.log("Error fetching counts", e); }
+            }
+
+            /* 5. Helper Function (Design Intact) */
+            function addNotification(message, match_id) {
+                if (document.getElementById(`notification-${match_id}`)) return;
+
+                const divContent = `
+                    <div class="w-full">
+                        <p class="text-gray-700 mb-2 flex items-center px-3">
+                            <span class="flex-1">${message}</span>
+                            <span id="count-${match_id}" class="hidden bg-red-600 text-white text-xs px-1.5 py-0.5 rounded-full ml-3 shrink-0"></span>
+                        </p>
+                        <div class="flex items-center gap-2 px-2 pb-2">
+                            <a href="/chat/${match_id}" class="flex-1">
+                                <button class="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs px-3 py-1.5 rounded-full hover:from-blue-700 hover:to-purple-700 transition-all duration-200">Chat</button>
+                            </a>
+                            <button onclick="confirmMatchAction(${match_id}, 'completed')" class="flex-1 bg-gradient-to-r from-green-500 to-green-700 text-white text-xs px-3 py-1.5 rounded-full hover:from-green-600 hover:to-green-800 transition-all duration-200">Completed</button>
+                            <button onclick="confirmMatchAction(${match_id}, 'rejected')" class="flex-1 bg-gradient-to-r from-red-500 to-red-700 text-white text-xs px-3 py-1.5 rounded-full hover:from-red-600 hover:to-red-800 transition-all duration-200">Rejected</button>
+                        </div>
+                    </div>`;
+
+                const desktopDiv = document.createElement('div');
+                desktopDiv.id = `notification-${match_id}`;
+                desktopDiv.className = 'border-b py-2 flex justify-between items-center';
+                desktopDiv.innerHTML = divContent;
+
+                const mobileDiv = desktopDiv.cloneNode(true);
+
+                if (list && list.innerText.includes('No notifications')) list.innerHTML = '';
+                if (listMobile && listMobile.innerText.includes('No notifications')) listMobile.innerHTML = '';
+
+                if (list) list.prepend(desktopDiv);
+                if (listMobile) listMobile.prepend(mobileDiv);
+            }
+
+            async function fetchNotifications() {
+                if (!user_id) return;
+                try {
+                    const res = await fetch('{{ url_for("get_notifications") }}');  
+                    const data = await res.json();
+                    if (data.length > 0) {
+                        if (list) list.innerHTML = '';
+                        if (listMobile) listMobile.innerHTML = '';
+                        data.forEach(n => addNotification(n.message, n.match_id));
+                    }
+                } catch (e) { console.log("Notification error:", e); }
+            }
+
+            // Timers
+            fetchNotifications();
+            fetchMessageCounts();
+            setInterval(fetchNotifications, 10000);
+            setInterval(fetchMessageCounts, 3000);
+        </script>
+
+        <script>
+            // User Dropdown Toggle
+            const userCircleBtn = document.getElementById('userCircleBtn');
+            const userDropdown = document.getElementById('userDropdown');
+
+            if(userCircleBtn){
+                userCircleBtn.addEventListener('click', () => {
+                    userDropdown.classList.toggle('hidden');
+                });
+
+                // Click outside to close dropdown
+                document.addEventListener('click', function(e){
+                    if(!userCircleBtn.contains(e.target) && !userDropdown.contains(e.target)){
+                        userDropdown.classList.add('hidden');
+                    }
+                });
+            }
+        </script>
+
+        <!-- Confirm Wizard -->
+        <div id="confirmWizard"
+            class="fixed inset-0 hidden z-50 flex items-center justify-center
+                    bg-black/50 backdrop-blur-sm">
+
+            <div class="bg-white rounded-2xl w-80 p-6 shadow-2xl animate-slide-up">
+                <h3 id="wizardTitle"
+                    class="text-lg font-semibold text-gray-800 mb-2 text-center">
+                    Are you sure?
+                </h3>
+
+                <p id="wizardText"
+                class="text-sm text-gray-500 text-center mb-6">
+                    This action cannot be undone.
+                </p>
+
+                <div class="flex gap-3">
+                    <!-- Cancel -->
+                    <button
+                        onclick="closeWizard()"
+                        class="w-1/2 bg-white border border-gray-300
+                            text-gray-700 text-sm py-2 rounded-full
+                            hover:bg-gray-100 transition">
+                        Cancel
+                    </button>
+
+                    <!-- OK -->
+                    <button
+                        id="wizardOkBtn"
+                        class="w-1/2 bg-gradient-to-r from-blue-600 to-purple-600
+                            text-white text-sm py-2 rounded-full btn-hover">
+                        OK
+                    </button>
+                </div>
+            </div>
+        </div>
+        <script>
+            let wizardAction = null;
+
+            function openWizard(action, title = 'Are you sure?') {
+                document.getElementById('wizardTitle').innerText = title;
+                wizardAction = action;
+                document.getElementById('confirmWizard').classList.remove('hidden');
+            }
+
+            function closeWizard() {
+                document.getElementById('confirmWizard').classList.add('hidden');
+                wizardAction = null;
+            }
+
+            document.getElementById('wizardOkBtn').addEventListener('click', () => {
+                if (wizardAction) wizardAction();
+                closeWizard();
+            });
+            function confirmMatchAction(matchId, action) {
+                openWizard(() => {
+                    fetch('/update_match_status', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            match_id: matchId,
+                            status: action
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            // 🔴 Notification remove from bell dropdown
+                            const notif = document.getElementById(`notification-${matchId}`);
+                            if (notif) notif.remove();
+                            if (action === 'completed') {
+                        setTimeout(() => {
+                            openFeedbackModal();
+                        }, 500);
+                    }
+                        }
+                    });
+                }, action === 'completed'
+                    ? 'Mark this item as Completed?'
+                    : 'Reject this request?'
+                );
+            }
+        </script>
+
+        <!-- Hero Section -->
+        <section class="relative overflow-hidden bg-gradient-to-br from-blue-50 via-white to-purple-50">
+            <div class="absolute inset-0 bg-grid-pattern opacity-5"></div>
+
+            <!-- Floating Elements -->
+            <div class="absolute top-20 left-10 animate-bounce-slow">
+                <div class="w-16 h-16 bg-gradient-to-r from-blue-400 to-purple-400 rounded-full opacity-20"></div>
+            </div>
+            <div class="absolute bottom-32 right-20 animate-pulse-slow">
+                <div class="w-12 h-12 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full opacity-30"></div>
+            </div>
+            <div class="absolute top-1/2 right-10 animate-float">
+                <div class="w-8 h-8 bg-gradient-to-r from-yellow-400 to-orange-400 rounded-full opacity-25"></div>
+            </div>
+
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-24">
+                <div class="text-center animate-fade-in">
+                    <h1 class="text-5xl md:text-6xl lg:text-7xl font-bold text-gray-900 mb-6 leading-tight">
+                        Lost Something?
+                        <br />
+                        <span class="gradient-text">Find It Here</span>
+                    </h1>
+                    <p class="text-xl md:text-2xl text-gray-600 mb-8 max-w-3xl mx-auto leading-relaxed animate-slide-up">
+                        Connect with your community to reunite with lost items. Post what you've lost or found, and help
+                        others do the same.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center items-center animate-slide-up">
+                        <a href="{{ url_for('lost_item_form') }}">
+                            <button
+                                class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-purple-600 hover:to-blue-600 text-white px-8 py-4 rounded-full text-lg font-semibold flex items-center space-x-2 transition duration-300 ease-in-out transform hover:scale-105">
+                                <svg class="h-5 w-5 icon-rotate" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                                </svg>
+                                <span>Post Lost Item</span>
+                            </button>
+                        </a>
+                        <a href="{{ url_for('found_item_form') }}">
+                            <button
+                                class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-purple-600 hover:to-blue-600 text-white px-8 py-4 rounded-full text-lg font-semibold flex items-center space-x-2 transition duration-300 ease-in-out transform hover:scale-105">
+                                <svg class="h-5 w-5 icon-rotate" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                                </svg>
+                                <span>Post Found Item</span>
+                            </button>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Section -->
+        <section class="py-16 bg-white">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+
+                    <!-- TOTAL REPORTS SUBMITTED -->
+                    <div class="card-hover">
+                        <div
+                            class="text-4xl md:text-5xl font-bold gradient-text mb-2 counter"
+                            id="items-counter"
+                            data-target="{{ total_reports }}">
+                            0
+                        </div>
+                        <div class="text-gray-600 text-lg">Total Reports Submitted</div>
+                    </div>
+
+                    <!-- ACTIVE USERS -->
+                    <div class="card-hover">
+                        <div
+                            class="text-4xl md:text-5xl font-bold gradient-text mb-2 counter"
+                            id="users-counter"
+                            data-target="{{ active_users }}">
+                            0
+                        </div>
+                        <div class="text-gray-600 text-lg">Active Users</div>
+                    </div>
+
+                    <!-- SUCCESSFUL MATCHES -->
+                    <div class="card-hover">
+                        <div
+                            class="text-4xl md:text-5xl font-bold gradient-text mb-2 counter"
+                            id="matches-counter"
+                            data-target="{{ successful_matches }}">
+                            0
+                        </div>
+                        <div class="text-gray-600 text-lg">Successful Recoveries</div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+
+        <!-- How It Works Section -->
+        <section id="how-it-works" class="py-20 bg-gradient-to-r from-blue-50 to-purple-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <h2 class="text-4xl md:text-5xl font-bold text-gray-900 mb-4">How It Works</h2>
+                    <p class="text-xl text-gray-600 max-w-2xl mx-auto">Simple steps to reunite you with your lost items</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="text-center card-hover">
+                        <div class="bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                            <div
+                                class="w-20 h-20 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center mx-auto mb-6 icon-rotate">
+                                <svg class="h-10 w-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12">
+                                    </path>
+                                </svg>
+                            </div>
+                            <h3 class="text-2xl font-semibold text-gray-900 mb-4">1. Post Your Item</h3>
+                            <p class="text-gray-600 leading-relaxed">Upload photos and details of your lost or found item
+                                with location information</p>
+                        </div>
+                    </div>
+
+                    <div class="text-center card-hover">
+                        <div class="bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                            <div
+                                class="w-20 h-20 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto mb-6 icon-rotate">
+                                <svg class="h-10 w-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                </svg>
+                            </div>
+                            <h3 class="text-2xl font-semibold text-gray-900 mb-4">2. Smart Matching</h3>
+                            <p class="text-gray-600 leading-relaxed">Our system automatically matches lost and found items
+                                based on descriptions and location</p>
+                        </div>
+                    </div>
+
+                    <div class="text-center card-hover">
+                        <div class="bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                            <div
+                                class="w-20 h-20 bg-gradient-to-r from-pink-500 to-red-500 rounded-full flex items-center justify-center mx-auto mb-6 icon-rotate">
+                                <svg class="h-10 w-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z">
+                                    </path>
+                                </svg>
+                            </div>
+                            <h3 class="text-2xl font-semibold text-gray-900 mb-4">3. Get Reconnected</h3>
+                            <p class="text-gray-600 leading-relaxed">Connect with the finder or owner through our secure
+                                messaging system</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Section -->
+        <section id="features" class="py-20 bg-white">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <h2 class="text-4xl md:text-5xl font-bold text-gray-900 mb-4">Why Choose LostFound?</h2>
+                    <p class="text-xl text-gray-600 max-w-2xl mx-auto">Advanced features to help you find what matters most
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <div class="bg-white rounded-2xl p-6 shadow-lg border border-gray-100 card-hover">
+                        <div
+                            class="w-16 h-16 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center mb-4 icon-rotate">
+                            <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Smart Search</h3>
+                        <p class="text-gray-600 leading-relaxed">Advanced AI-powered search to find matching items quickly
+                        </p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-lg border border-gray-100 card-hover">
+                        <div
+                            class="w-16 h-16 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-xl flex items-center justify-center mb-4 icon-rotate">
+                            <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z">
+                                </path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Location Based</h3>
+                        <p class="text-gray-600 leading-relaxed">Find items near you with precise location mapping</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-lg border border-gray-100 card-hover">
+                        <div
+                            class="w-16 h-16 bg-gradient-to-r from-pink-500 to-rose-500 rounded-xl flex items-center justify-center mb-4 icon-rotate">
+                            <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z">
+                                </path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Community Driven</h3>
+                        <p class="text-gray-600 leading-relaxed">Join thousands of helpful community members</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-lg border border-gray-100 card-hover">
+                        <div
+                            class="w-16 h-16 bg-gradient-to-r from-green-500 to-emerald-500 rounded-xl flex items-center justify-center mb-4 icon-rotate">
+                            <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z">
+                                </path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Secure Contact</h3>
+                        <p class="text-gray-600 leading-relaxed">Safe and secure way to contact item finders/owners</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-lg border border-gray-100 card-hover">
+                        <div
+                            class="w-16 h-16 bg-gradient-to-r from-yellow-500 to-orange-500 rounded-xl flex items-center justify-center mb-4 icon-rotate">
+                            <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Verified Users</h3>
+                        <p class="text-gray-600 leading-relaxed">User verification system for trusted interactions</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-lg border border-gray-100 card-hover">
+                        <div
+                            class="w-16 h-16 bg-gradient-to-r from-red-500 to-pink-500 rounded-xl flex items-center justify-center mb-4 icon-rotate">
+                            <svg class="h-8 w-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z">
+                                </path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-900 mb-3">Free to Use</h3>
+                        <p class="text-gray-600 leading-relaxed">Completely free platform to help reunite items</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Testimonials Section -->
+        <section class="py-20 bg-gradient-to-r from-purple-50 to-blue-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+                <div class="text-center mb-12">
+                    <h2 class="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+                        Success Stories
+                    </h2>
+                    <p class="text-xl text-gray-600 max-w-2xl mx-auto">
+                        Real feedback from real users of the platform
+                    </p>
+                </div>
+
+                {% if user_id %}
+                <div class="text-center mb-12">
+                    <button
+                        onclick="openFeedbackModal()"
+                        class="bg-gradient-to-r from-blue-600 to-purple-600
+                            text-white px-8 py-4 rounded-full text-lg font-semibold
+                            hover:from-blue-700 hover:to-purple-700
+                            transition-all duration-300 hover:scale-105">
+                        Give Feedback
+                    </button>
+                </div>
+                {% endif %}
+
+                <div id="feedback-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {% if feedbacks %}
+                        {% for fb, user in feedbacks %}
+                        <div class="bg-white rounded-2xl p-6 shadow-lg card-hover feedback-card {% if loop.index > 6 %}hidden{% endif %}">
+                            <div class="flex mb-4">
+                                <span class="text-yellow-400 text-xl">
+                                    {% for i in range(fb.rating) %}★{% endfor %}
+                                </span>
+                            </div>
+
+                            <p class="text-gray-600 mb-6 italic">"{{ fb.comment }}"</p>
+
+                            <div class="flex items-center">
+                                <div class="w-12 h-12 bg-gradient-to-r from-blue-400 to-purple-400 rounded-full flex items-center justify-center mr-4">
+                                    <span class="text-white font-semibold">{{ user.first_name[0] }}</span>
+                                </div>
+                                <div>
+                                    <div class="font-semibold text-gray-900">{{ user.first_name }} {{ user.last_name }}</div>
+                                    <div class="text-gray-500 text-sm">Registered User</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="col-span-1 md:col-span-2 lg:col-span-3 text-center text-gray-500 text-lg">
+                            No feedback submitted yet.
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if feedbacks|length > 6 %}
+                <div class="text-center mt-12">
+                    <button id="show-more-btn" onclick="toggleFeedbacks()" class="group inline-flex items-center justify-center text-blue-600 font-bold text-lg hover:text-purple-600 transition-all duration-300">
+                        <span id="btn-text">Show More Feedbacks</span>
+                        <svg id="arrow-icon" class="w-6 h-6 ml-2 transform transition-transform duration-300 group-hover:translate-y-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                </div>
+                {% endif %}
+
+            </div>
+        </section>
+        <div id="feedbackModal" class="modal">
+            <div class="modal-content">
+                <span onclick="closeFeedbackModal()" class="close">&times;</span>
+
+                <h3>Give Your Feedback</h3>
+
+                <form method="POST" action="/submit_feedback">
+                    <label>Rating</label>
+                    <select name="rating" required>
+                        <option value="5">⭐⭐⭐⭐⭐</option>
+                        <option value="4">⭐⭐⭐⭐</option>
+                        <option value="3">⭐⭐⭐</option>
+                        <option value="2">⭐⭐</option>
+                        <option value="1">⭐</option>
+                    </select>
+
+                    <textarea name="comment" placeholder="Write your feedback..." required></textarea>
+
+                    <button type="submit">Post Feedback</button>
+                </form>
+            </div>
+        </div>
+
+
+        <!-- CTA Section -->
+        <section class="py-20 bg-gradient-to-r from-blue-600 to-purple-600">
+            <div class="max-w-4xl mx-auto text-center px-4 sm:px-6 lg:px-8">
+                <h2 class="text-4xl md:text-5xl font-bold text-white mb-6">Ready to Find What's Lost?</h2>
+                <p class="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">Join thousands of people helping each other reunite
+                    with their belongings</p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button class="bg-white text-blue-600 px-8 py-4 rounded-full text-lg font-semibold btn-hover">Get
+                        Started Now</button>
+                    <button
+                        class="border-2 border-white text-white px-8 py-4 rounded-full text-lg font-semibold hover:bg-white hover:text-blue-600 btn-hover">Learn
+                        More</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer id="contact" class="bg-gray-900 text-white py-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                    <div class="col-span-1 md:col-span-2">
+                        <div class="flex items-center space-x-2 mb-6">
+                            <svg class="h-8 w-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                            <span class="text-2xl font-bold">LostFound</span>
+                        </div>
+                        <p class="text-gray-300 mb-6 max-w-md">Connecting communities to reunite people with their lost
+                            belongings. Together, we make sure nothing stays lost forever.</p>
+                        <div class="flex space-x-4">
+                            <svg class="h-6 w-6 text-gray-400 hover:text-blue-400 cursor-pointer transition-colors"
+                                fill="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z" />
+                            </svg>
+                            <svg class="h-6 w-6 text-gray-400 hover:text-blue-400 cursor-pointer transition-colors"
+                                fill="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    d="M22.46 6c-.77.35-1.6.58-2.46.69.88-.53 1.56-1.37 1.88-2.38-.83.5-1.75.85-2.72 1.05C18.37 4.5 17.26 4 16 4c-2.35 0-4.27 1.92-4.27 4.29 0 .34.04.67.11.98C8.28 9.09 5.11 7.38 3 4.79c-.37.63-.58 1.37-.58 2.15 0 1.49.75 2.81 1.91 3.56-.71 0-1.37-.2-1.95-.5v.03c0 2.08 1.48 3.82 3.44 4.21a4.22 4.22 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.98 8.521 8.521 0 0 1-5.33 1.84c-.34 0-.68-.02-1.02-.06C3.44 20.29 5.7 21 8.12 21 16 21 20.33 14.46 20.33 8.79c0-.19 0-.37-.01-.56.84-.6 1.56-1.36 2.14-2.23z" />
+                            </svg>
+                            <svg class="h-6 w-6 text-gray-400 hover:text-blue-400 cursor-pointer transition-colors"
+                                fill="currentColor" viewBox="0 0 24 24">
+                                <path
+                                    d="M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.174-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.663.967-2.911 2.168-2.911 1.024 0 1.518.769 1.518 1.688 0 1.029-.653 2.567-.992 3.992-.285 1.193.6 2.165 1.775 2.165 2.128 0 3.768-2.245 3.768-5.487 0-2.861-2.063-4.869-5.008-4.869-3.41 0-5.409 2.562-5.409 5.199 0 1.033.394 2.143.889 2.741.099.12.112.225.085.345-.09.375-.293 1.199-.334 1.363-.053.225-.172.271-.402.165-1.495-.69-2.433-2.878-2.433-4.646 0-3.776 2.748-7.252 7.92-7.252 4.158 0 7.392 2.967 7.392 6.923 0 4.135-2.607 7.462-6.233 7.462-1.214 0-2.357-.629-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24.009 12.017 24.009c6.624 0 11.99-5.367 11.99-11.988C24.007 5.367 18.641.001.012.001z.017-.001z" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-semibold mb-4">Quick Links</h3>
+                        <ul class="space-y-2 text-gray-300">
+                            <li><a href="#" class="hover:text-white transition-colors">How It Works</a></li>
+                            <li><a href="#" class="hover:text-white transition-colors">Success Stories</a></li>
+                            <li><a href="#" class="hover:text-white transition-colors">Safety Tips</a></li>
+                            <li><a href="#" class="hover:text-white transition-colors">Community Guidelines</a></li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-semibold mb-4">Contact Info</h3>
+                        <div class="space-y-4 text-gray-300">
+                            <div class="flex items-center space-x-3">
+                                <svg class="h-5 w-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z">
+                                    </path>
+                                </svg>
+                                <span>+92 300 1234567</span>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <svg class="h-5 w-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
+                                    </path>
+                                </svg>
+                                <span>help@lostfound.com</span>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <svg class="h-5 w-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z">
+                                    </path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                </svg>
+                                <span>Karachi, Pakistan</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
+                    <p>&copy; 2024 LostFound. All rights reserved. Made with ❤️ for the community.</p>
+                </div>
+            </div>
+        </footer>
+
+        <script>
+            // Animated counters
+            function animateCounters() {
+                document.querySelectorAll('.counter').forEach(counter => {
+                    const target = +counter.getAttribute('data-target'); // backend value
+                    let count = 0;
+                    const increment = Math.ceil(target / 100);
+
+                    const update = () => {
+                        if (count < target) {
+                            count += increment;
+                            if (count > target) count = target;
+                            counter.innerText = count.toLocaleString() + '+';
+                            setTimeout(update, 20);
+                        } else {
+                            counter.innerText = target.toLocaleString() + '+';
+                        }
+                    };
+
+                    update();
+                });
+            }
+
+            // Intersection Observer to trigger animation when section visible
+            const observerOptions = { threshold: 0.1, rootMargin: '0px 0px -50px 0px' };
+            const observer = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('animate-fade-in');
+                        if (entry.target.id === 'stats-section') {
+                            setTimeout(animateCounters, 500);
+                        }
+                    }
+                });
+            }, observerOptions);
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const animatedElements = document.querySelectorAll('.card-hover, .testimonial-card');
+                animatedElements.forEach(el => observer.observe(el));
+
+                const statsSection = document.querySelector('.py-16.bg-white');
+                if (statsSection) {
+                    statsSection.id = 'stats-section';
+                    observer.observe(statsSection);
+                }
+
+                const dot = document.getElementById("notifDot");
+                if (dot) dot.classList.add("hidden");
+            });
+
+
+
+            // Smooth scrolling for navigation links
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const target = document.querySelector(this.getAttribute('href'));
+                    if (target) {
+                        target.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                });
+            });
+            
+            function openFeedbackModal() {
+                document.getElementById("feedbackModal").classList.add("active");
+            }
+
+            function closeFeedbackModal() {
+                document.getElementById("feedbackModal").classList.remove("active");
+            }
+            function toggleFeedbacks() {
+                const hiddenCards = document.querySelectorAll('.feedback-card');
+                const btnText = document.getElementById('btn-text');
+                const arrow = document.getElementById('arrow-icon');
+                
+                // Check if we are currently hidden or shown by looking at the 7th card
+                const isCurrentlyHidden = hiddenCards[6].classList.contains('hidden');
+
+                hiddenCards.forEach((card, index) => {
+                    if (index >= 6) {
+                        if (isCurrentlyHidden) {
+                            card.classList.remove('hidden');
+                            // Optional: add a small fade-in effect
+                            card.style.animation = 'fadeUp 0.4s ease forwards';
+                        } else {
+                            card.classList.add('hidden');
+                        }
+                    }
+                });
+
+                // Update UI elements
+                if (isCurrentlyHidden) {
+                    btnText.innerText = "Show Less";
+                    arrow.style.transform = "rotate(180deg)";
+                } else {
+                    btnText.innerText = "Show More Feedbacks";
+                    arrow.style.transform = "rotate(0deg)";
+                    // Smooth scroll back up to the feedback section when closing
+                    document.getElementById('feedback-container').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+            // Mobile Menu Toggle Logic
+            const menuBtn = document.getElementById('menu-btn');
+            const mobileMenu = document.getElementById('mobile-menu');
+
+            if (menuBtn && mobileMenu) {
+                menuBtn.addEventListener('click', () => {
+                    // 'hidden' class ko toggle karega taake menu khule aur band ho
+                    mobileMenu.classList.toggle('hidden');
+                });
+
+                // Menu ke links par click karne par menu khud band ho jaye
+                const mobileLinks = mobileMenu.querySelectorAll('a');
+                mobileLinks.forEach(link => {
+                    link.addEventListener('click', () => {
+                        mobileMenu.classList.add('hidden');
+                    });
+                });
+            }
+        </script>
+    </body>
+</html>

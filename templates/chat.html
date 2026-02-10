@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Secure Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Socket.IO -->
+    <script src="//cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+
+<body class="bg-gray-100 h-screen flex flex-col">
+
+    <!-- Header -->
+    <div class="bg-indigo-700 text-white p-4 shadow flex items-center justify-between">
+
+        <!-- LEFT SIDE -->
+        <div class="flex items-center">
+
+            <!-- Back Icon -->
+            <a href="{{ url_for('homepage') }}"
+            class="mr-4 p-2 rounded-full hover:bg-white/20 transition">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                    class="h-6 w-6"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2">
+                    <path stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M15 19l-7-7 7-7" />
+                </svg>
+            </a>
+
+            <!-- Name + Status -->
+            <div>
+                <h2 class="text-lg font-semibold leading-tight">
+                    {{ other_user_name }}
+                </h2>
+                <p class="text-sm opacity-90 capitalize">
+                    {{ match.status }}
+                </p>
+            </div>
+        </div>
+
+        <!-- RIGHT SIDE -->
+        <div class="flex items-center space-x-3">
+
+            <!-- Search Icon -->
+            <button onclick="toggleSearch()"
+                    class="p-2 rounded-full hover:bg-white/20 transition">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                    class="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2">
+                    <path stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1110.5 3a7.5 7.5 0 016.15 13.65z" />
+                </svg>
+            </button>
+
+            <!-- User Initial Circle -->
+            {% if other_user_initial %}
+            <div class="w-8 h-8 rounded-full flex items-center justify-center
+                    font-bold text-indigo-700 bg-white
+                    shadow cursor-pointer
+                    transition-all duration-200
+                    hover:bg-indigo-600 hover:text-white hover:shadow-md">
+                    {{ other_user_initial }}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Search Input (Hidden by default) -->
+    <div id="chatSearchBox" class="hidden p-2 border-b">
+        <input type="text"
+            id="chatSearchInput"
+            placeholder="Search messages..."
+            class="w-full border px-3 py-2 rounded focus:outline-none"
+            onkeyup="searchChat()">
+    </div>
+
+    <!-- Messages -->
+    <div id="messages" class="flex-1 overflow-y-auto p-4 space-y-3">
+
+        {% for msg in messages %}
+            {% if msg.sender_id == session['user_id'] %}
+                <div class="flex justify-end">
+                    <div class="bg-indigo-500 text-white px-4 py-2 rounded-lg max-w-xs">
+                        {{ msg.message }}
+                        <div class="text-xs opacity-70 text-right">
+                            {{ msg.created_at.strftime('%H:%M') }}
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="flex justify-start">
+                    <div class="bg-white border px-4 py-2 rounded-lg max-w-xs">
+                        {{ msg.message }}
+                        <div class="text-xs text-gray-500">
+                            {{ msg.created_at.strftime('%H:%M') }}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+
+    </div>
+
+    <!-- Input -->
+    <form id="chatForm" class="bg-white p-4 border-t flex gap-2">
+        <input
+            id="messageInput"
+            type="text"
+            placeholder="Type your message..."
+            class="flex-1 border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            required
+        >
+        <button
+            type="submit"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg">
+            Send
+        </button>
+    </form>
+
+    <!-- Socket Script -->
+    <script>
+        const socket = io();
+        const match_id = {{ match.id }};
+        const sender_id = {{ session['user_id'] }};
+        const messagesDiv = document.getElementById('messages');
+        const form = document.getElementById('chatForm');
+        const input = document.getElementById('messageInput');
+
+        // Join chat room
+        socket.emit('join_chat', { match_id: match_id });
+
+        // Send message (NO refresh)
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            if (input.value.trim() === '') return;
+
+            socket.emit('send_message', {
+                match_id: match_id,
+                sender_id: sender_id,
+                message: input.value
+            });
+
+            input.value = '';
+        });
+
+        // Receive message real-time
+        socket.on('receive_message', function(data) {
+            const div = document.createElement('div');
+
+            if (data.sender_id === sender_id) {
+                div.className = 'flex justify-end';
+                div.innerHTML = `
+                    <div class="bg-indigo-500 text-white px-4 py-2 rounded-lg max-w-xs chat-message">
+                        ${data.message}
+                        <div class="text-xs opacity-70 text-right">${data.created_at}</div>
+                    </div>`;
+            } else {
+                div.className = 'flex justify-start';
+                div.innerHTML = `
+                    <div class="bg-white border px-4 py-2 rounded-lg max-w-xs chat-message">
+                        ${data.message}
+                        <div class="text-xs text-gray-500">${data.created_at}</div>
+                    </div>`;
+            }
+
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        });
+    </script>
+    <script>
+        function toggleSearch() {
+            const box = document.getElementById('chatSearchBox');
+            box.classList.toggle('hidden');
+            document.getElementById('chatSearchInput').value = '';
+            document.getElementById('chatSearchInput').focus();
+
+            // Reset messages when opening search
+            document.querySelectorAll('.chat-message').forEach(msg => {
+                msg.parentElement.style.display = 'flex';
+            });
+        }
+
+        function searchChat() {
+            const input = document.getElementById('chatSearchInput').value.toLowerCase();
+            const messages = document.querySelectorAll('.chat-message');
+
+            messages.forEach(msg => {
+                const text = msg.textContent.toLowerCase();
+                const wrapper = msg.parentElement; // flex div
+
+                if (text.includes(input)) {
+                    wrapper.style.display = 'flex';
+                } else {
+                    wrapper.style.display = 'none';
+                }
+            });
+        }
+        </script>
+
+</body>
+</html>
